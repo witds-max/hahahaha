@@ -1,0 +1,32 @@
+name: Build
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak zip
+        run: unzip -oq luxurysociety-lengkap.zip -d build
+      - name: Terbitkan resource pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd build/resourcepack && zip -qrX ../../luxurysociety-resourcepack.zip .)
+          TAG="pack-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          SHA=$(sha1sum luxurysociety-resourcepack.zip | cut -d' ' -f1)
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/luxurysociety-resourcepack.zip"
+          CFG=build/luxurysocietysenjata/src/main/resources/config.yml
+          sed -i "s#^resourcepack-url:.*#resourcepack-url: \"$URL\"#; s#^resourcepack-sha1:.*#resourcepack-sha1: \"$SHA\"#" $CFG
+          gh release create "$TAG" luxurysociety-resourcepack.zip --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "Resource pack"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build
+        run: mvn -B -f build/pom.xml package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-luxurysociety
+          path: build/*/target/*-1.0.0.jar
